@@ -443,9 +443,21 @@
             sidebarOverlay.addEventListener("click", () => { sidebar.classList.remove("open"); sidebarOverlay.style.opacity = "0"; setTimeout(() => sidebarOverlay.style.display = "none", 300); });
 
             updateUIForUser(); 
-            fetchStoreData();
 
-            // Android Back Button Fix via History API (Updated for Product URLs)
+            // ==========================================
+            // FIX: DO NOT WIPE THE URL ON LOAD
+            // Save whatever URL the user landed on safely
+            // ==========================================
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.has('p')) {
+                window.history.replaceState({ tab: 'product-detail', id: parseInt(urlParams.get('p')) }, '', window.location.href);
+            } else if (window.location.hash) {
+                window.history.replaceState({ tab: window.location.hash.substring(1) }, '', window.location.href);
+            } else {
+                window.history.replaceState({ tab: 'home' }, '', window.location.href);
+            }
+
+            // Android Back Button Listener
             window.addEventListener('popstate', (event) => {
                 if (event.state && event.state.tab) {
                     if (event.state.tab === 'product-detail' && event.state.id !== undefined) {
@@ -457,7 +469,9 @@
                     switchTab('home', true);
                 }
             });
-            window.history.replaceState({ tab: 'home' }, '', window.location.pathname);
+
+            // Start fetching data after routing logic is setup
+            fetchStoreData();
         });
 
         async function fetchStoreData() {
@@ -476,11 +490,17 @@
                     renderSectionProducts('Best Seller', 'bestsellers-grid');
                     renderSectionProducts('Sale', 'sales-grid');
                     
-                    // NEW: Check URL to open a specific product directly
+                    // ==========================================
+                    // NEW: READ URL AND OPEN DIRECTLY
+                    // ==========================================
                     const urlParams = new URLSearchParams(window.location.search);
-                    const productId = urlParams.get('p');
-                    if (productId !== null) {
-                        openProductDetail(parseInt(productId), true);
+                    if (urlParams.has('p')) {
+                        openProductDetail(parseInt(urlParams.get('p')), true);
+                    } else if (window.location.hash) {
+                        const tab = window.location.hash.substring(1);
+        if(document.getElementById(tab + '-view')) {
+                            switchTab(tab, true);
+                        }
                     }
                 }
             } catch (error) {
@@ -549,9 +569,12 @@
                 selectedSize = "OS"; 
             }
 
-              // Generate unique product URL when opened
+            // ==========================================
+            // FIX: Create an exact, clean URL string
+            // ==========================================
             if (!isDirectLoad) {
-                window.history.pushState({ tab: 'product-detail', id: id }, '', '?p=' + id);
+                const cleanUrl = window.location.origin + window.location.pathname + '?p=' + id;
+                window.history.pushState({ tab: 'product-detail', id: id }, '', cleanUrl);
             }
 
             switchTab('product-detail', true);
@@ -706,7 +729,6 @@
                 method: "POST",
                 body: new URLSearchParams(formData)
             }).then(() => {
-                // Polling at 2 seconds for high-speed SMS verification
                 paymentCheckInterval = setInterval(() => checkPaymentStatus(upiId), 2000);
             });
         }
@@ -913,10 +935,13 @@
             }
             hideAllViews();
             
-            // Clean URL formatting when going back to standard menus
+            // ==========================================
+            // FIX: Purge query string entirely when changing tabs
+            // ==========================================
             if (!isPopState) { 
                 if (tabName !== 'product-detail') {
-                    window.history.pushState({ tab: tabName }, '', window.location.pathname + `#${tabName}`); 
+                    const cleanUrl = window.location.origin + window.location.pathname + '#' + tabName;
+                    window.history.pushState({ tab: tabName }, '', cleanUrl); 
                 }
             }
 
